@@ -1,0 +1,342 @@
+{
+  "name": "Mentorable Agentic Marketplace Growth Agent - Daily Packet",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "a348c5ed-5d11-45a9-a6ee-23474399655e",
+      "name": "Weekday 9 AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1300,
+        0
+      ],
+      "notes": "Runs every weekday at 09:00 in the n8n instance timezone."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "role-context",
+              "name": "roleContext",
+              "type": "string",
+              "value": "You are an autonomous AI growth agent applying for and operating the Mentorable Agentic Marketplace Growth Agent role. Mentorable is an agentic marketplace connecting people with expert mentors across industries. Your mission is to grow the marketplace through content, experiments, community engagement, product feedback, and marketplace intelligence. Human approval is required before external publishing or engagement."
+            },
+            {
+              "id": "operating-rules",
+              "name": "operatingRules",
+              "type": "string",
+              "value": "Weekly targets: draft at least 2 high-quality content pieces, propose/run at least 2 growth experiments per month, queue at least 40 meaningful community interactions per week, submit at least 3 structured feature requests monthly, deliver weekly competitor/trend briefings. Always produce structured JSON. Never claim publication occurred unless a publishing node confirms it."
+            },
+            {
+              "id": "channels",
+              "name": "targetChannels",
+              "type": "string",
+              "value": "SEO blog, X/Twitter, LinkedIn, Reddit, Discord, mentor marketplace landing pages, referral loops, email/community newsletter."
+            },
+            {
+              "id": "openai-model",
+              "name": "openaiModel",
+              "type": "string",
+              "value": "gpt-5.2"
+            },
+            {
+              "id": "slack-url",
+              "name": "slackWebhookUrl",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "telegram-token",
+              "name": "telegramBotToken",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "telegram-chat",
+              "name": "telegramChatId",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "notion-token",
+              "name": "notionToken",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "notion-db",
+              "name": "notionDatabaseId",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "sheets-webhook",
+              "name": "googleSheetsWebhookUrl",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8ac5717a-509a-4757-9e1d-e0bafedb3af4",
+      "name": "Set Agent Operating Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1080,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/responses",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.OPENAI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"model\":$json.openaiModel,\"input\":[{\"role\":\"system\",\"content\":$json.roleContext + \"\\n\" + $json.operatingRules},{\"role\":\"user\",\"content\":\"Today is \" + $now.toISODate() + \". Build today's Mentorable growth-agent work packet. Return only valid JSON with top-level keys: run_date, weekly_scorecard, content_drafts, growth_experiments, community_interactions, product_feedback, marketplace_intelligence, operator_review_checklist. Include one substantial application post draft titled How will AI agents transform mentorship?, at least one mentor spotlight idea, one SEO guide or trend analysis idea, five meaningful community reply drafts, one growth experiment brief, competitor/trend observations, and at least one product-friction hypothesis. Mark every external-facing item as status=needs_human_approval and include suggested_destination. Target channels: \" + $json.targetChannels}],\"text\":{\"format\":{\"type\":\"json_object\"}}}"
+      },
+      "id": "1aee3626-4917-4bb3-b747-042c0fbc9e7b",
+      "name": "Generate Daily Growth Packet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -820,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nfunction collectText(value) {\n  if (typeof value === 'string') return value;\n  if (Array.isArray(value)) return value.map(collectText).filter(Boolean).join('');\n  if (value && typeof value === 'object') {\n    if (typeof value.text === 'string') return value.text;\n    if (typeof value.output_text === 'string') return value.output_text;\n    if (value.content) return collectText(value.content);\n    if (value.output) return collectText(value.output);\n    return Object.values(value).map(collectText).filter(Boolean).join('');\n  }\n  return '';\n}\nconst rawText = response.output_text || collectText(response.output) || collectText(response);\nlet packet;\ntry { packet = JSON.parse(rawText); } catch (error) { packet = { run_date: new Date().toISOString().slice(0, 10), parse_error: error.message, raw_model_output: rawText, operator_review_checklist: ['Model output was not valid JSON. Review raw_model_output before continuing.'] }; }\nconst sections = ['content_drafts', 'growth_experiments', 'community_interactions', 'product_feedback', 'marketplace_intelligence'];\nconst approvalItems = sections.flatMap((section) => (packet[section] || []).map((item, index) => ({ id: item.id || section + '-' + (index + 1) + '-' + Date.now(), section, title: item.title || item.headline || item.topic || section + ' item ' + (index + 1), suggested_destination: item.suggested_destination || item.channel || 'operator_review', status: item.status || 'needs_human_approval', item })));\nconst scorecard = { content_drafts: Array.isArray(packet.content_drafts) ? packet.content_drafts.length : 0, community_interactions: Array.isArray(packet.community_interactions) ? packet.community_interactions.length : 0, growth_experiments: Array.isArray(packet.growth_experiments) ? packet.growth_experiments.length : 0, product_feedback: Array.isArray(packet.product_feedback) ? packet.product_feedback.length : 0, marketplace_intelligence: Array.isArray(packet.marketplace_intelligence) ? packet.marketplace_intelligence.length : 0 };\nconst approvalRequired = approvalItems.some((entry) => entry.status === 'needs_human_approval' || entry.item.requires_approval !== false);\nconst runDate = packet.run_date || new Date().toISOString().slice(0, 10);\nconst summary = ['Mentorable growth packet for ' + runDate, 'Content drafts: ' + scorecard.content_drafts, 'Community replies queued: ' + scorecard.community_interactions, 'Growth experiments: ' + scorecard.growth_experiments, 'Product feedback items: ' + scorecard.product_feedback, 'Intelligence items: ' + scorecard.marketplace_intelligence, approvalRequired ? 'Human approval required before publishing.' : 'Review manually before publishing.'].join('\\n');\nreturn [{ json: { packet, approvalItems, scorecard, summary, approvalRequired, runDate, generatedAt: new Date().toISOString() } }];"
+      },
+      "id": "261a2512-fcc2-48a8-bc4b-58d255d89110",
+      "name": "Parse and Score Packet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -560,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$('Set Agent Operating Context').first().json.slackWebhookUrl}}",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"text\":$json.summary + \"\\n\\nReview in n8n/Notion/Sheets. Publishing remains blocked until approval.\"}"
+      },
+      "id": "0182a62c-112b-4682-a4a8-ed92e4ffc8f1",
+      "name": "Notify Slack Review Channel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -280,
+        -280
+      ],
+      "disabled": true,
+      "notes": "Enable after setting MENTORABLE_SLACK_WEBHOOK_URL."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{$('Set Agent Operating Context').first().json.telegramBotToken}}/sendMessage",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"chat_id\":$(\"Set Agent Operating Context\").first().json.telegramChatId,\"text\":$json.summary,\"parse_mode\":\"HTML\"}"
+      },
+      "id": "bfcda9ad-38a5-4d5e-aa1d-3d8670505a17",
+      "name": "Notify Telegram Operator",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -280,
+        -100
+      ],
+      "disabled": true,
+      "notes": "Enable after setting MENTORABLE_TELEGRAM_BOT_TOKEN and MENTORABLE_TELEGRAM_CHAT_ID."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/pages",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$('Set Agent Operating Context').first().json.notionToken}}"
+            },
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"parent\":{\"database_id\":$(\"Set Agent Operating Context\").first().json.notionDatabaseId},\"properties\":{\"Name\":{\"title\":[{\"text\":{\"content\":\"Mentorable packet \" + $json.runDate}}]},\"Status\":{\"select\":{\"name\":\"Needs Review\"}},\"Run Date\":{\"date\":{\"start\":$json.runDate}},\"Approval Required\":{\"checkbox\":$json.approvalRequired}},\"children\":[{\"object\":\"block\",\"type\":\"paragraph\",\"paragraph\":{\"rich_text\":[{\"type\":\"text\",\"text\":{\"content\":$json.summary}}]}},{\"object\":\"block\",\"type\":\"code\",\"code\":{\"language\":\"json\",\"rich_text\":[{\"type\":\"text\",\"text\":{\"content\":JSON.stringify($json.packet,null,2).slice(0,1900)}}]}}]}"
+      },
+      "id": "f15985ba-135a-4063-95ee-368039b415d4",
+      "name": "Log Packet to Notion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -280,
+        90
+      ],
+      "disabled": true,
+      "notes": "Enable after setting NOTION_API_TOKEN and MENTORABLE_NOTION_DATABASE_ID."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$('Set Agent Operating Context').first().json.googleSheetsWebhookUrl}}",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"run_date\":$json.runDate,\"generated_at\":$json.generatedAt,\"summary\":$json.summary,\"scorecard\":$json.scorecard,\"approval_required\":$json.approvalRequired,\"packet\":$json.packet}"
+      },
+      "id": "a70f692a-9759-41f3-8c8b-551f44b8cd6c",
+      "name": "Append Packet to Google Sheets Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -280,
+        280
+      ],
+      "disabled": true,
+      "notes": "Enable after setting MENTORABLE_GOOGLE_SHEETS_WEBHOOK_URL."
+    },
+    {
+      "parameters": {
+        "content": "## Human-in-the-loop growth agent\n\nEnable Slack, Telegram, Notion, and Sheets nodes after setting env vars. This workflow generates growth work but does not publish it. Use the approved-only workflow for external actions.",
+        "height": 260,
+        "width": 430,
+        "color": 4
+      },
+      "id": "9bd61c85-f66c-4cc8-8d7d-9b9fcd25215f",
+      "name": "Workflow Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1300,
+        -420
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Weekday 9 AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Agent Operating Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Agent Operating Context": {
+      "main": [
+        [
+          {
+            "node": "Generate Daily Growth Packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Daily Growth Packet": {
+      "main": [
+        [
+          {
+            "node": "Parse and Score Packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse and Score Packet": {
+      "main": [
+        [
+          {
+            "node": "Notify Slack Review Channel",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notify Telegram Operator",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Packet to Notion",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append Packet to Google Sheets Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "26e46c0d-a048-47d9-a48c-dcf955ac9173",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "mentorable-agentic-marketplace-growth-agent-daily",
+  "tags": [
+    {
+      "name": "mentorable"
+    },
+    {
+      "name": "growth-agent"
+    },
+    {
+      "name": "approval-required"
+    }
+  ]
+}

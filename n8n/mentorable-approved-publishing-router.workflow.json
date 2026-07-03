@@ -1,0 +1,420 @@
+{
+  "name": "Mentorable Approved Publishing Router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mentorable-approved-publishing",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "7830d975-29f4-4935-bc10-c03817e2e0a1",
+      "name": "Approved Item Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -900,
+        0
+      ],
+      "webhookId": "mentorable-approved-publishing"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst required = ['approved_by', 'destination', 'item'];\nconst missing = required.filter((key) => !body[key]);\nif (missing.length) { return [{ json: { ok: false, status: 'rejected', reason: 'Missing required fields: ' + missing.join(', '), received: body } }]; }\nif (body.approved !== true && body.status !== 'approved') { return [{ json: { ok: false, status: 'rejected', reason: 'Item is not explicitly approved.', received: body } }]; }\nreturn [{ json: { ok: true, status: 'approved', approvedAt: new Date().toISOString(), ...body } }];"
+      },
+      "id": "9c98f370-ccce-497a-9a24-2164f9cc07c9",
+      "name": "Validate Explicit Approval",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -650,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "is-ok",
+              "leftValue": "={{$json.ok}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "46428aa3-e0ac-4e48-b343-f1be76c14ed1",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.destination}}",
+                    "rightValue": "slack",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.destination}}",
+                    "rightValue": "telegram",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.destination}}",
+                    "rightValue": "notion",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.destination}}",
+                    "rightValue": "sheets",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "ce923758-7baf-4a35-b43c-cb205b4644af",
+      "name": "Route by Destination",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -160,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.MENTORABLE_SLACK_WEBHOOK_URL}}",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"text\":($json.item.text || $json.item.body || JSON.stringify($json.item)).slice(0,2800)}"
+      },
+      "id": "168a8e92-5e66-4d92-b0de-dcc4c024fae2",
+      "name": "Publish to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        120,
+        -300
+      ],
+      "disabled": true,
+      "notes": "Approved-only. Enable after setting MENTORABLE_SLACK_WEBHOOK_URL."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{$env.MENTORABLE_TELEGRAM_BOT_TOKEN}}/sendMessage",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"chat_id\":$env.MENTORABLE_TELEGRAM_CHAT_ID,\"text\":($json.item.text || $json.item.body || JSON.stringify($json.item)).slice(0,3900)}"
+      },
+      "id": "9796c721-8507-412f-b70c-e422259ac44e",
+      "name": "Publish to Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        120,
+        -120
+      ],
+      "disabled": true,
+      "notes": "Approved-only. Enable after setting Telegram env vars."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/pages",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.NOTION_API_TOKEN}}"
+            },
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"parent\":{\"database_id\":$env.MENTORABLE_NOTION_DATABASE_ID},\"properties\":{\"Name\":{\"title\":[{\"text\":{\"content\":$json.item.title || \"Approved Mentorable Item\"}}]},\"Status\":{\"select\":{\"name\":\"Approved\"}},\"Approved By\":{\"rich_text\":[{\"text\":{\"content\":$json.approved_by}}]}},\"children\":[{\"object\":\"block\",\"type\":\"code\",\"code\":{\"language\":\"json\",\"rich_text\":[{\"type\":\"text\",\"text\":{\"content\":JSON.stringify($json.item,null,2).slice(0,1900)}}]}}]}"
+      },
+      "id": "e9fc2fcd-73b2-45a9-a710-4d21ea0d59bb",
+      "name": "Publish to Notion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        120,
+        60
+      ],
+      "disabled": true,
+      "notes": "Approved-only. Logs approved items to Notion."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.MENTORABLE_GOOGLE_SHEETS_WEBHOOK_URL}}",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"approved_at\":$json.approvedAt,\"approved_by\":$json.approved_by,\"destination\":$json.destination,\"item\":$json.item}"
+      },
+      "id": "050401ec-8850-46b7-9ff8-575c435c6341",
+      "name": "Append Approved Item to Sheets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        120,
+        240
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.MENTORABLE_EXTERNAL_PUBLISHING_WEBHOOK_URL}}",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}"
+      },
+      "id": "5cf96316-daa3-4395-a454-2075ed77ed4e",
+      "name": "External Publisher Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        120,
+        420
+      ],
+      "disabled": true,
+      "notes": "Use this for X, LinkedIn, Reddit, Discord, or CMS publishing once credentials and platform rules are configured."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}",
+        "options": {}
+      },
+      "id": "619d224c-5ba5-4ea2-8f51-d9bd957ee8a1",
+      "name": "Reject Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -160,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Approved-only router\n\nPOST approved items here with: approved: true, approved_by, destination, and item. Publishing nodes are disabled by default; enable only the channels you have credentials and policies for.",
+        "height": 240,
+        "width": 420,
+        "color": 5
+      },
+      "id": "066c6650-db88-4e69-847d-5eb4963fc308",
+      "name": "Router Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -900,
+        -380
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Approved Item Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Explicit Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Explicit Approval": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Route by Destination",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Destination": {
+      "main": [
+        [
+          {
+            "node": "Publish to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Publish to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Publish to Notion",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append Approved Item to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "External Publisher Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c51d381d-b2fa-43c9-a2f6-cc54b3dc272e",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "mentorable-approved-publishing-router",
+  "tags": [
+    {
+      "name": "mentorable"
+    },
+    {
+      "name": "approved-only"
+    },
+    {
+      "name": "publishing-router"
+    }
+  ]
+}

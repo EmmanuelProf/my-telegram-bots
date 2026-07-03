@@ -1,0 +1,14 @@
+{
+  "rateLimit": {
+    "telegramCommandsPerMinute": 20,
+    "webhookUpdatesPerMinute": 120
+  },
+  "patterns": {
+    "minimumSampleSize": 3
+  },
+  "risk": {
+    "lowLiquidityUsd": 10000,
+    "highTop10Pct": 35,
+    "sellPressureRatio": 1.5
+  }
+}
